@@ -1,6 +1,9 @@
 - name: Ensure APT package repository cache is updated and install snapserver
   ansible.builtin.apt:
-    name: snapserver
+    name: 
+      - snapserver
+      - python3-dbus
+      - python3-gi
     state: present
     update_cache: yes
   become: yes
