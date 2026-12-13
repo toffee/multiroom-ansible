@@ -45,46 +45,23 @@
     group: _snapserver
     mode: '0777'
 
-- name: modify snapserver sources
-  lineinfile:
-    path: "/etc/snapserver.conf"
-    insertafter: "^# meta: meta:"
-    line: "source = pipe:///tmp/snapfifolibrary?name=Source-Library&controlscript=meta_mpd_library.sh"
-  notify: restart snapserver
-  
-- name: modify snapserver sources
-  lineinfile:
-    path: "/etc/snapserver.conf"
-    insertafter: "^# meta: meta:"
-    line: "source = pipe:///tmp/snapfiforadio?name=Source-Radio&controlscript=meta_mpd_radio.sh"
-  notify: restart snapserver
-
-- name: modify snapserver sources
-  lineinfile:
-    path: "/etc/snapserver.conf"
-    insertafter: "^# meta: meta:"
-    line: "source = pipe:///tmp/snapfifoairplay?name=Source-Airplay&sampleformat=44100:16:2"
-  notify: restart snapserver 
-
-#- name: modify snapserver sources
-#  lineinfile:
-#    path: "/etc/snapserver.conf"
-#    insertafter: "^# meta: meta:"
-#    line: "source = spotify:///librespot?name=Source-Spotify&username={{vault_spotify_username}}&password={{vault_spotify_password}}&devicename=Snapcast&bitrate=320&disable_audio_cache=true&killall=true"
-  #notify: restart snapserver
-
-- name: modify snapserver sources to use a named pipe
+- name: Configure Snapserver sources
   ansible.builtin.lineinfile:
-    path: "/etc/snapserver.conf"
+    path: /etc/snapserver.conf
     insertafter: "^# meta: meta:"
-    line: "source = pipe:///var/run/snapcast/snapfifospotify?name=Source-Spotify&mode=create"
-  notify: restart snapserver
-
-- name: modify snapserver sources
-  lineinfile:
-    path: "/etc/snapserver.conf"
-    insertafter: "^# meta: meta:"
-    line: "source = pipe:///tmp/snapfifopulseaudio?name=Source-Pulse"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - regexp: '^source = .*name=Source-Library'
+      line: 'source = pipe:///tmp/snapfifolibrary?name=Source-Library&controlscript=meta_mpd_library.sh'
+    - regexp: '^source = .*name=Source-Radio'
+      line: 'source = pipe:///tmp/snapfiforadio?name=Source-Radio&controlscript=meta_mpd_radio.sh'
+    - regexp: '^source = .*name=Source-Airplay'
+      line: 'source = pipe:///tmp/snapfifoairplay?name=Source-Airplay&mode=create&sampleformat=44100:16:2'
+    - regexp: '^source = .*name=Source-Spotify'
+      line: 'source = pipe:///var/run/snapcast/snapfifospotify?name=Source-Spotify&mode=create&sampleformat=44100:16:2'
+    - regexp: '^source = .*name=Source-Pulse'
+      line: 'source = pipe:///tmp/snapfifopulseaudio?name=Source-Pulse&mode=create'
   notify: restart snapserver
 
 - name: remove default source

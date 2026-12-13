@@ -24,16 +24,15 @@
     name: raspotify
     state: present
   become: yes
-  
+
 - name: Configure Raspotify to output to Snapcast pipe (Discovery Mode)
   ansible.builtin.blockinfile:
     path: /etc/raspotify/conf
     block: |
       LIBRESPOT_NAME="Snapcast"
       LIBRESPOT_BITRATE="320"
-      LIBRESPOT_DISABLE_AUDIO_CACHE=false
       LIBRESPOT_BACKEND="pipe"
       LIBRESPOT_DEVICE="/var/run/snapcast/snapfifospotify"
-      LIBRESPOT_ZEROCONF_BACKEND="avahi"
-      #LIBRESPOT_USERNAME="{{ vault_spotify_username }}"
+      LIBRESPOT_INITIAL_VOLUME="100"
+      LIBRESPOT_VOLUME_CTRL="fixed"
   notify: restart raspotify
