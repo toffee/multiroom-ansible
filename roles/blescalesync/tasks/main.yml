@@ -1,0 +1,96 @@
+- name: install needed packages
+  apt:
+    name: 
+      - curl
+      - build-essential
+      - git
+      - libdbus-1-dev
+    state: present 
+  tags: always
+
+- name: Install Node.js 22 natively
+  become: true
+  block:
+    - name: Force delete all old nodesource list files and keys
+      ansible.builtin.shell: |
+        rm -f /etc/apt/sources.list.d/nodesource*
+        rm -f /usr/share/keyrings/nodesource.gpg
+        rm -f /etc/apt/keyrings/nodesource*
+      args:
+        removes: /etc/apt/sources.list.d/nodesource.list
+        
+    - name: Download and de-armor the Nodesource GPG key correctly
+      ansible.builtin.shell: |
+        curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
+      args:
+        creates: /etc/apt/keyrings/nodesource.gpg
+
+    - name: Ensure correct read permissions on the new GPG key
+      ansible.builtin.file:
+        path: /etc/apt/keyrings/nodesource.gpg
+        mode: '0644'
+
+    - name: Configure Nodesource Node.js 22 Repository Explicitly
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/nodesource.list
+        content: "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main\n"
+        mode: '0644'
+
+    - name: Force a raw system apt-get update to bypass module locks
+      ansible.builtin.command: apt-get update -y
+      changed_when: true
+
+    - name: Install Node.js
+      ansible.builtin.apt:
+        name: nodejs
+        state: latest
+        update_cache: true
+
+# Update packages
+#sudo apt update && sudo apt upgrade -y
+
+
+# Ensure your Bluetooth service is active
+#sudo systemctl enable --now bluetooth
+
+# Run the interactive configuration wizard
+#npm run setup
+
+- name: initialize variables
+  set_fact:
+    git_clone_url: "https://github.com/KristianP26/ble-scale-sync.git"
+    git_clone_path: "/home/daniel/ble-scale-sync"
+    git_clone_version: "main"
+    
+- name: clone ble-scale-sync git repository
+  git:
+    repo: '{{git_clone_url}}'
+    dest: '{{git_clone_path}}'
+    version: "{{git_clone_version | default('main')}}"
+    
+- name: 
+  shell: |
+    cd {{git_clone_path}}
+    npm install
+
+- name: "copy config.yml"
+  template:
+    src: "templates/config.yml"
+    dest: "{{git_clone_path}}/config.yml"
+    mode: 0755
+
+- name: "copy ble-scale-sync.service"
+  template:
+    src: "templates/etc/systemd/system/ble-scale-sync.service"
+    dest: "/etc/systemd/system/ble-scale-sync.service"
+    mode: u=rw,g=r,o=r
+  
+- name: force systemd to reread configs
+  systemd:
+    daemon_reload: yes
+    
+- name: start and enable ble-scale-sync.service
+  systemd:
+    name: ble-scale-sync.service
+    state: started
+    enabled: yes

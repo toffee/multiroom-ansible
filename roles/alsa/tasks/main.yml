@@ -1,3 +1,11 @@
+- name: Ensure ALSA configuration directory exists
+  ansible.builtin.file:
+    path: /etc/alsa/conf.d
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+    
 - name: copy alsa configuration
   template:
     src: "templates{{item}}"

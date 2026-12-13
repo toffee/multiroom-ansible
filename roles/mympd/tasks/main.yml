@@ -1,8 +1,72 @@
 ---
-- name: install required packages
-  apt:
-    deb: https://download.opensuse.org/repositories/home:/jcorporation/Raspbian_11/armhf/mympd_18.2.2-1_armhf.deb
+- name: Write the verified OpenPGP public key block directly to target
+  ansible.builtin.copy:
+    dest: /tmp/mympd-release.key
+    content: |
+      -----BEGIN PGP PUBLIC KEY BLOCK-----
+      Version: GnuPG v1.4.5 (GNU/Linux)
 
+      mQENBFuEaawBCADByu7Kx3R5Esh4HwxKTyrefGc/A2YSw0g8u+at7pHbkLTyda6V
+      q7ykS3j+6wmzPwzJPtWG9QsxkkhZQd1d3tWwyRIlVhKNPmO/4OPtcAA3DPVtIp7R
+      uCXIvCXyu98OWvZyjQ4Nk4bxItFcQt72rC47GTAShxc1P4x3uPCm6bdyQD0skgLi
+      lkpcDfFtrFTn5F7RSzBzi47TGT6+GHSjzBgSEciy+LufvoSWJkf+xoersjfAK3np
+      vq8PehQEW8uMTab8SnQTM/91ZJgEtbOk7xUlmEXKJm6mPM04uvtGtKh4sy/nhlvO
+      omVlxARSCM/rUgKr4tDARa2PIPS/02bvi3thABEBAAG0RGhvbWU6amNvcnBvcmF0
+      aW9uIE9CUyBQcm9qZWN0IDxob21lOmpjb3Jwb3JhdGlvbkBidWlsZC5vcGVuc3Vz
+      ZS5vcmc+iQE+BBMBCAAoBQJpIcjIAhsDBQkRvA8cBgsJCAcDAgYVCAIJCgsEFgID
+      AQIeAQIXgAAKCRCqCbjM6JW9fcoKB/9c4dozm/82MAHN2yOr4tYWvLdeSK+lnLHh
+      D4LBiuA5+iFFeWItC/vuKDZlAm9kEzY1SzvHOCyRCWukT9x3xDaQpOOMYnBO3XqO
+      1HF76LCZWTlcsZjG3AXvt24vINPIhm7VxUiyKwIISNj/sHKLLNHZPBw4M6UL2KQJ
+      vP8aut9UUSiefiRgepZtmJPu3j0phExdoMXnWbLk4bDY+qtnLB7EBy9FtmpR/Kwh
+      ouaqWe9uBDuRQ95xpRUZ/8Fju0e75qpL3HxTA4V3xhcSjZMHycX5cLIu22GwcVXl
+      bxk09IOZA2WWD66t/Lywr2ENV7eRS+aD2lNy6DZuNMPRnv0IHdMOiEYEExECAAYF
+      AluEaawACgkQOzARt2udZSOxuQCfRh30ChcToK+xUnD8gRQTMvGgSBgAoLJ1OEf6
+      AvHZDq1Ohj8SvGN/INEw
+      =KWzf
+      -----END PGP PUBLIC KEY BLOCK-----
+    mode: '0644'
+  become: yes
+
+- name: De-armor the key file into a dedicated binary keyring (Bookworm approach)
+  ansible.builtin.shell: |
+    gpg --yes --dearmor -o /usr/share/keyrings/jcorporation.github.io.gpg /tmp/mympd-release.key
+  become: yes
+  changed_when: true
+
+- name: Enforce world-readable permissions on the generated keyring file
+  ansible.builtin.file:
+    path: /usr/share/keyrings/jcorporation.github.io.gpg
+    owner: root
+    group: root
+    mode: '0644'
+  become: yes
+
+- name: Generate the official myMPD APT repository configuration source file
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/jcorporation.list
+    content: "deb [signed-by=/usr/share/keyrings/jcorporation.github.io.gpg] http://download.opensuse.org/repositories/home:/jcorporation/Debian_13/ ./\n"
+    owner: root
+    group: root
+    mode: '0644'
+  become: yes
+
+- name: Update apt database cache snapshots
+  ansible.builtin.apt:
+    update_cache: yes
+  become: yes
+  
+- name: Install myMPD from the freshly registered software repository
+  ansible.builtin.apt:
+    name: mympd
+    state: present
+  become: yes
+
+- name: Remove temporary installation artifacts from storage
+  ansible.builtin.file:
+    path: /tmp/mympd-release.key
+    state: absent
+  become: yes  
+  
 - name: "copy mympd service file"
   template:
     src: "templates/mympd-@.service"
@@ -13,6 +77,24 @@
   notify:
     - restart mympd-@library
     - restart mympd-@radio
+
+- name: Ensure standard system group for myMPD exists
+  ansible.builtin.group:
+    name: mympd
+    state: present
+    system: yes
+  become: yes
+
+- name: Ensure standard system user for myMPD exists
+  ansible.builtin.user:
+    name: mympd
+    group: mympd
+    groups: audio
+    shell: /usr/sbin/nologin
+    system: yes
+    create_home: no
+    state: present
+  become: yes
     
 - name: force systemd to reread configs
   systemd:
@@ -31,7 +113,7 @@
   vars:
     instance: "radio"
     http_port: "6682"
-    ssl_port: "6693"
+    ssl_port: "6692"
     mpd_host: "127.0.0.1"
     mpd_port: "6602"
   include_tasks: add_instance.yml

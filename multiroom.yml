@@ -13,7 +13,7 @@
           - "host_name:             {{host_name}}"
       tags: always 
 
-    - name: set hostname
+    - name: set     hostname
       shell: 'hostnamectl set-hostname {{host_name}}'
       changed_when: "ansible_hostname != host_name"
 
@@ -24,16 +24,38 @@
         line: 127.0.0.1         {{host_name}}
 
     - name: install additional packages
-      apt:
-        name: [
-          vim,
-          mc
-        ]
+      ansible.builtin.apt:
+        name:
+          - vim
+          - mc
+          - curl
+          - gnupg
+          - sox
+          - libsox-fmt-alsa
         state: present 
       tags: always 
+      
+    - name: Install required system Python dependencies via apt
+      ansible.builtin.apt:
+        name:
+          - python3-pip
+          - python3-packaging
+          - python3-setuptools
+        state: present
+        update_cache: yes
+      become: yes
+      
+    - name: Create directory for system repository keys
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+      become: yes
 
   roles:
     - role: raspberrypi
+      when: inventory_hostname == 'universum'
+    - role: blescalesync
       when: inventory_hostname == 'universum'
     - role: alsa
     - role: snapserver
@@ -50,6 +72,9 @@
     - role: airplay
       tags: airplay
       when: isserver | bool
+    - role: spotify
+      tags: spotify
+      when: isserver | bool  
     - role: pulseaudio
       tags: pulseaudio
       when: isserver | bool

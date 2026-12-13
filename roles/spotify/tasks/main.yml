@@ -1,0 +1,39 @@
+- name: Download the official Raspotify repository release signing key
+  ansible.builtin.get_url:
+    url: "https://dtcooper.github.io/raspotify/key.asc"
+    dest: /etc/apt/keyrings/raspotify_key.asc
+    mode: '0644'
+  become: yes
+
+- name: Write the native Raspotify repository source configuration file
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/raspotify.list
+    content: "deb [signed-by=/etc/apt/keyrings/raspotify_key.asc] https://dtcooper.github.io/raspotify raspotify main\n"
+    owner: root
+    group: root
+    mode: '0644'
+  become: yes
+
+- name: Force an apt cache update to load the new Raspotify source details
+  ansible.builtin.apt:
+    update_cache: yes
+  become: yes
+
+- name: Install raspotify (provides the required librespot binary executable)
+  ansible.builtin.apt:
+    name: raspotify
+    state: present
+  become: yes
+  
+- name: Configure Raspotify to output to Snapcast pipe (Discovery Mode)
+  ansible.builtin.blockinfile:
+    path: /etc/raspotify/conf
+    block: |
+      LIBRESPOT_NAME="Snapcast"
+      LIBRESPOT_BITRATE="320"
+      LIBRESPOT_DISABLE_AUDIO_CACHE=false
+      LIBRESPOT_BACKEND="pipe"
+      LIBRESPOT_DEVICE="/var/run/snapcast/snapfifospotify"
+      LIBRESPOT_ZEROCONF_BACKEND="avahi"
+      #LIBRESPOT_USERNAME="{{ vault_spotify_username }}"
+  notify: restart raspotify

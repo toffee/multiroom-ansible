@@ -1,0 +1,21 @@
+[Unit]
+Description=BLE Scale Sync MQTT Exporter
+After=network.target
+
+[Service]
+Type=simple
+User=daniel
+WorkingDirectory={{git_clone_path}}
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ble-scale-sync
+
+# Give the process permissions to access the Bluetooth adapter hardware
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+
+[Install]
+WantedBy=multi-user.target

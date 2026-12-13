@@ -1,8 +1,10 @@
----
-- name: install snapclient
-  apt:
-    deb: "https://github.com/badaix/snapcast/releases/download/v0.29.0/snapclient_0.29.0-1_arm64_bookworm.deb"
-
+- name: Ensure APT package repository cache is updated and install snapclient
+  ansible.builtin.apt:
+    name: snapclient
+    state: present
+    update_cache: yes
+  become: yes
+  
 - name: disable original snapclient init.d
   lineinfile:
     path: "/etc/default/snapclient"
@@ -19,8 +21,8 @@
 - name: fix home directory permission for user snapclient
   ansible.builtin.file:
     path: /var/lib/snapclient
-    owner: snapclient
-    group: snapclient
+    owner: _snapclient
+    group: _snapclient
     mode: '0700'
 
 - name: configure instance left

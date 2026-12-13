@@ -1,6 +1,7 @@
 [Unit]
 Description=Music Player Daemon %i
-After=network.target sound.target
+After=network-online.target sound.target remote-fs.target
+Wants=network-online.target
 
 [Service]
 ExecStart=/usr/bin/mpd --no-daemon /etc/mpd-%i.conf

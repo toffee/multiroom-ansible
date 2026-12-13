@@ -1,4 +1,53 @@
 ---
+# Install the MPD package from the official repository first
+- name: Ensure APT package repository cache is updated and install MPD
+  ansible.builtin.apt:
+    name: mpd
+    state: present
+    update_cache: yes
+  become: yes
+
+- name: Install nfs-common for NFS client support
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+  become: yes
+
+- name: Check if NAS music share is already mounted
+  ansible.builtin.command: mountpoint -q /mnt/ds/music
+  register: nas_mount_check
+  changed_when: false
+  failed_when: false
+
+- name: Create local mount point for NAS music
+  ansible.builtin.file:
+    path: /mnt/ds/music
+    state: directory
+    owner: mpd
+    group: audio
+    mode: '0755'
+  when: nas_mount_check.rc != 0
+  become: yes
+
+- name: Mount NAS music share via NFS with systemd automount
+  ansible.posix.mount:
+    path: /mnt/ds/music
+    src: "192.168.120.4:/volume1/music"
+    fstype: nfs
+    opts: ro,vers=4,soft,timeo=100,retrans=2,_netdev,x-systemd.automount,x-systemd.idle-timeout=300
+    state: mounted
+  become: yes
+
+# Ensure the playlist storage directory exists before copying files into it
+- name: Ensure the MPD playlists directory exists
+  ansible.builtin.file:
+    path: /var/lib/mpd/playlists
+    state: directory
+    owner: mpd
+    group: audio
+    mode: '0775'
+  become: yes
+
 - name: "copy mpd service file"
   template:
     src: "templates/mpd-@.service"

@@ -1,14 +1,19 @@
-- name: install snapserver
-  apt:
-    deb: "https://github.com/badaix/snapcast/releases/download/v0.29.0/snapserver_0.29.0-1_arm64_bullseye.deb"
+- name: Ensure APT package repository cache is updated and install snapserver
+  ansible.builtin.apt:
+    name: snapserver
+    state: present
+    update_cache: yes
+  become: yes
 
 # for meta_mpd.py to work must install:
 # pip install python-mpd2
 - name: install python-mpd2
-  pip:
+  ansible.builtin.pip:
     name: 
       - python-mpd2
       - musicbrainzngs
+    extra_args: "--break-system-packages"
+  become: yes
 
 - name: define variable library
   set_fact:
@@ -32,6 +37,14 @@
     dest: "/usr/share/snapserver/plug-ins/meta_mpd_{{side}}.sh"
     mode: 0755
 
+- name: Ensure global snapcast pipe directory exists
+  ansible.builtin.file:
+    path: /var/run/snapcast
+    state: directory
+    owner: _snapserver
+    group: _snapserver
+    mode: '0777'
+
 - name: modify snapserver sources
   lineinfile:
     path: "/etc/snapserver.conf"
@@ -53,11 +66,18 @@
     line: "source = pipe:///tmp/snapfifoairplay?name=Source-Airplay&sampleformat=44100:16:2"
   notify: restart snapserver 
 
-- name: modify snapserver sources
-  lineinfile:
+#- name: modify snapserver sources
+#  lineinfile:
+#    path: "/etc/snapserver.conf"
+#    insertafter: "^# meta: meta:"
+#    line: "source = spotify:///librespot?name=Source-Spotify&username={{vault_spotify_username}}&password={{vault_spotify_password}}&devicename=Snapcast&bitrate=320&disable_audio_cache=true&killall=true"
+  #notify: restart snapserver
+
+- name: modify snapserver sources to use a named pipe
+  ansible.builtin.lineinfile:
     path: "/etc/snapserver.conf"
     insertafter: "^# meta: meta:"
-    line: "source = spotify:///librespot?name=Source-Spotify&username={{vault_spotify_username}}&password={{vault_spotify_password}}&devicename=Snapcast&bitrate=320&disable_audio_cache=true&killall=true"
+    line: "source = pipe:///var/run/snapcast/snapfifospotify?name=Source-Spotify&mode=create"
   notify: restart snapserver
 
 - name: modify snapserver sources
@@ -73,3 +93,32 @@
     regexp: "source = pipe:///tmp/snapfifo\\?name=default"
     state: absent
   notify: restart snapserver 
+  
+- name: Download the official architecture-agnostic Snapweb release package
+  ansible.builtin.get_url:
+    url: "https://github.com/snapcast/snapweb/releases/download/v0.9.3/snapweb_0.9.3-1_all.deb"
+    dest: "/tmp/snapweb_all.deb"
+    mode: '0644'
+  become: yes
+
+- name: Install Snapweb using native package manager to resolve system paths
+  ansible.builtin.apt:
+    deb: "/tmp/snapweb_all.deb"
+    state: present
+  become: yes
+  notify: restart snapserver
+
+- name: Configure the document root mapping inside snapserver configuration
+  ansible.builtin.lineinfile:
+    path: /etc/snapserver.conf
+    regexp: '^#?\s*doc_root\s*='
+    line: 'doc_root = /usr/share/snapweb'
+    state: present
+  become: yes
+  notify: restart snapserver
+
+- name: Clean up temporary Snapweb setup artifacts
+  ansible.builtin.file:
+    path: "/tmp/snapweb_all.deb"
+    state: absent
+  become: yes
